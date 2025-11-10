@@ -1,0 +1,280 @@
+<header>
+  <h1>Carpool App Smoke Test</h1>
+</header>
+<main>
+  <section id="status-section" aria-live="polite" aria-atomic="true" role="region" tabindex="0">
+    <h2>Server & UI Status</h2>
+    <p id="server-status" class="status loading">Checking server connectivity...</p>
+    <p id="ui-status" class="status loading">Validating UI rendering...</p>
+  </section>
+
+  <section id="test-actions" aria-label="Smoke test actions">
+    <button id="btn-check-server" type="button" aria-describedby="server-status" aria-live="polite">
+      Check Server Connectivity
+    </button>
+    <button id="btn-validate-ui" type="button" aria-describedby="ui-status" aria-live="polite">
+      Validate UI Rendering
+    </button>
+  </section>
+
+  <section id="test-results" aria-live="polite" aria-atomic="true" role="region" tabindex="0" hidden>
+    <h2>Test Results</h2>
+    <ul id="results-list" aria-relevant="additions"></ul>
+  </section>
+</main>
+
+<style>
+  :root {
+    --color-success: #2e7d32;
+    --color-error: #c62828;
+    --color-warning: #f9a825;
+    --color-info: #1565c0;
+    --font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen,
+      Ubuntu, Cantarell, "Open Sans", "Helvetica Neue", sans-serif;
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+
+  body {
+    margin: 0;
+    font-family: var(--font-family);
+    background-color: #f5f5f5;
+    color: #212121;
+    line-height: 1.5;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 1rem;
+  }
+
+  header {
+    margin-bottom: 1rem;
+    text-align: center;
+  }
+
+  h1 {
+    font-size: 1.75rem;
+    margin: 0;
+    color: var(--color-info);
+  }
+
+  main {
+    background: #fff;
+    border-radius: 8px;
+    box-shadow: 0 2px 8px rgb(0 0 0 / 0.1);
+    max-width: 480px;
+    width: 100%;
+    padding: 1.5rem;
+  }
+
+  section {
+    margin-bottom: 1.5rem;
+  }
+
+  h2 {
+    font-size: 1.25rem;
+    margin-bottom: 0.75rem;
+    color: var(--color-info);
+  }
+
+  #status-section p.status {
+    font-weight: 600;
+    margin: 0.25rem 0;
+  }
+
+  #status-section p.status.loading {
+    color: var(--color-info);
+  }
+
+  #status-section p.status.success {
+    color: var(--color-success);
+  }
+
+  #status-section p.status.error {
+    color: var(--color-error);
+  }
+
+  #test-actions {
+    display: flex;
+    gap: 1rem;
+    justify-content: center;
+  }
+
+  button {
+    background-color: var(--color-info);
+    border: none;
+    border-radius: 4px;
+    color: white;
+    cursor: pointer;
+    font-size: 1rem;
+    padding: 0.5rem 1rem;
+    transition: background-color 0.3s ease;
+  }
+
+  button:hover,
+  button:focus-visible {
+    background-color: #0d47a1;
+    outline: none;
+  }
+
+  button:disabled {
+    background-color: #90caf9;
+    cursor: not-allowed;
+  }
+
+  #test-results {
+    border-top: 1px solid #ddd;
+    padding-top: 1rem;
+  }
+
+  #results-list {
+    list-style: none;
+    padding-left: 0;
+    margin: 0;
+  }
+
+  #results-list li {
+    margin-bottom: 0.5rem;
+    padding: 0.5rem;
+    border-radius: 4px;
+  }
+
+  #results-list li.success {
+    background-color: #e8f5e9;
+    color: var(--color-success);
+    border: 1px solid var(--color-success);
+  }
+
+  #results-list li.error {
+    background-color: #ffebee;
+    color: var(--color-error);
+    border: 1px solid var(--color-error);
+  }
+
+  #results-list li.info {
+    background-color: #e3f2fd;
+    color: var(--color-info);
+    border: 1px solid var(--color-info);
+  }
+</style>
+
+<script>
+  (() => {
+    const serverStatusEl = document.getElementById('server-status');
+    const uiStatusEl = document.getElementById('ui-status');
+    const btnCheckServer = document.getElementById('btn-check-server');
+    const btnValidateUI = document.getElementById('btn-validate-ui');
+    const resultsSection = document.getElementById('test-results');
+    const resultsList = document.getElementById('results-list');
+
+    // Utility to update status text and class
+    function updateStatus(element, message, status) {
+      element.textContent = message;
+      element.className = 'status ' + status;
+    }
+
+    // Append a result item to the results list
+    function appendResult(message, type = 'info') {
+      const li = document.createElement('li');
+      li.textContent = message;
+      li.className = type;
+      resultsList.appendChild(li);
+      resultsSection.hidden = false;
+      resultsSection.focus();
+    }
+
+    // Clear previous results
+    function clearResults() {
+      resultsList.innerHTML = '';
+      resultsSection.hidden = true;
+    }
+
+    // Check server connectivity by fetching a lightweight endpoint
+    async function checkServerConnectivity() {
+      updateStatus(serverStatusEl, 'Checking server connectivity...', 'loading');
+      btnCheckServer.disabled = true;
+      clearResults();
+
+      try {
+        // We assume the backend serves /api/health or fallback to root
+        const response = await fetch('/api/health', { cache: 'no-store' });
+        if (!response.ok) {
+          throw new Error(`Server responded with status ${response.status}`);
+        }
+        const data = await response.json();
+        if (data.status && data.status.toLowerCase() === 'ok') {
+          updateStatus(serverStatusEl, 'Server connectivity: OK', 'success');
+          appendResult('Server responded successfully to health check.', 'success');
+        } else {
+          updateStatus(serverStatusEl, 'Server connectivity: Unexpected response', 'error');
+          appendResult('Server health check returned unexpected data.', 'error');
+        }
+      } catch (error) {
+        updateStatus(serverStatusEl, 'Server connectivity: Failed', 'error');
+        appendResult(`Error connecting to server: ${error.message}`, 'error');
+      } finally {
+        btnCheckServer.disabled = false;
+      }
+    }
+
+    // Validate UI rendering by checking presence and visibility of core elements
+    function validateUIRendering() {
+      updateStatus(uiStatusEl, 'Validating UI rendering...', 'loading');
+      btnValidateUI.disabled = true;
+      clearResults();
+
+      try {
+        // Check critical UI elements presence and visibility
+        const criticalElements = [
+          { selector: 'header h1', name: 'Page header' },
+          { selector: '#status-section', name: 'Status section' },
+          { selector: '#btn-check-server', name: 'Check Server button' },
+          { selector: '#btn-validate-ui', name: 'Validate UI button' },
+          { selector: '#test-results', name: 'Test results section' },
+        ];
+
+        let allVisible = true;
+        criticalElements.forEach(({ selector, name }) => {
+          const el = document.querySelector(selector);
+          if (!el) {
+            appendResult(`${name} is missing from the DOM.`, 'error');
+            allVisible = false;
+          } else {
+            const style = window.getComputedStyle(el);
+            if (style.display === 'none' || style.visibility === 'hidden' || style.opacity === '0') {
+              appendResult(`${name} is present but not visible.`, 'error');
+              allVisible = false;
+            } else {
+              appendResult(`${name} is present and visible.`, 'success');
+            }
+          }
+        });
+
+        if (allVisible) {
+          updateStatus(uiStatusEl, 'UI rendering: Validated successfully', 'success');
+        } else {
+          updateStatus(uiStatusEl, 'UI rendering: Validation failed', 'error');
+        }
+      } catch (error) {
+        updateStatus(uiStatusEl, 'UI rendering: Validation error', 'error');
+        appendResult(`Error during UI validation: ${error.message}`, 'error');
+      } finally {
+        btnValidateUI.disabled = false;
+      }
+    }
+
+    // Initial smoke test on page load
+    window.addEventListener('load', () => {
+      // Run server connectivity check automatically
+      checkServerConnectivity();
+      // Run UI validation automatically
+      validateUIRendering();
+    });
+
+    btnCheckServer.addEventListener('click', checkServerConnectivity);
+    btnValidateUI.addEventListener('click', validateUIRendering);
+  })();
+</script>
